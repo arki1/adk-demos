@@ -1,1 +1,80 @@
-# adk-demos
+# Product Designer Agent
+
+Este projeto de exemplo demonstra como criar um agente de design de produtos usando o Google ADK.
+
+## Descrição do Projeto
+
+O agente é projetado para interagir com os usuários para criar produtos de impressão 3D. Ele coleta informações sobre o tipo de produto, tema e detalhes, e então usa um sub-agente para criar o design do produto.
+
+## Sub-agentes
+
+O agente principal usa uma equipe de sub-agentes para realizar o design do produto:
+
+*   **`ideation_agent`**: Especialista em criar ideias de produtos para impressão 3D.
+*   **`image_prompt_agent`**: Especialista em criar prompts para gerar imagens de produtos.
+*   **`visualization_agent`**: Especialista em criar imagens das ideias de produtos.
+*   **`design_team`**: Um agente sequencial que orquestra os agentes de ideação, prompt de imagem e visualização.
+
+## Variáveis de Ambiente
+
+Antes de executar a aplicação, você precisará configurar as seguintes variáveis de ambiente. Crie um arquivo `.env` na raiz do projeto e adicione as seguintes variáveis:
+
+```
+# Para o ADK
+GOOGLE_GENAI_USE_VERTEXAI=1
+GOOGLE_CLOUD_PROJECT=your-project-id
+GOOGLE_CLOUD_LOCATION=your-cloud-region
+
+# Para a aplicação Flask
+PROJECT_ID=your-project-id
+REGION=your-region
+ENGINE_ID=your-reasoning-engine-id
+```
+
+## Como executar o desenvolvimento do agente (adk web)
+
+Para iniciar o ambiente de desenvolvimento do agente, execute o seguinte comando:
+
+```bash
+./scripts/dev.sh
+```
+
+Isso iniciará o servidor da web do ADK e permitirá que você interaja com o agente em um ambiente de desenvolvimento.
+
+## Como testar o frontend (python app.py)
+
+Para testar o frontend, você precisará ter o Python e as dependências instaladas.
+
+1.  Instale as dependências:
+
+    ```bash
+    pip install -r cmd/app/requirements.txt
+    ```
+
+2.  Execute a aplicação Flask:
+
+    ```bash
+    python cmd/app/app.py
+    ```
+
+Isso iniciará um servidor da web local e você poderá interagir com o agente por meio de uma interface da web.
+
+## Como fazer o deploy em produção
+
+O script `deploy.sh` é usado para implantar o agente e o frontend.
+
+### Implantando o Agente
+
+Para implantar o agente, execute o seguinte comando:
+
+```bash
+./scripts/deploy.sh agent
+```
+
+### Implantando o Frontend
+
+Para implantar o frontend, execute o seguinte comando:
+
+```bash
+./scripts/deploy.sh frontend
+```
