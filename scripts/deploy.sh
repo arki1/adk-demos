@@ -16,7 +16,7 @@ function fetch_engine_id() {
         --header 'Accept: application/json' \
         --silent \
         --compressed | jq -r '.reasoningEngines[0].name' | cut -f 6 -d '/')
-    echo $ID
+    if [ x"null" == x"$ID" ] ; then echo "" ; else echo $ID ; fi
 }
 export ENGINE_ID="$(fetch_engine_id)"
 
