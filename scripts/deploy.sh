@@ -20,21 +20,34 @@ function fetch_engine_id() {
 }
 export ENGINE_ID="$(fetch_engine_id)"
 
+function log() { echo "[deploy.sh] $@" ; }
+
 case $1 in
     "agent")
-        echo "Deploying the Agent ..."
+        log "Deploying the Agent ..."
 
-        gcloud storage buckets describe "${BUCKET}" --format='value(name)' 2>/dev/null >&1 ||\
+        log "Using storage bucket ${BUCKET} as staging"
+        gcloud storage buckets describe "${BUCKET}" --format='value(name)' 2>&1 >/dev/null ||\
             gcloud storage buckets create "${BUCKET}"
 
+        if [ x"" == x"${ENGINE_ID}" -o x"null" == x"${ENGINE_ID}" ] ; then
+            log "Creating a new agent"
+	    export EXTRA_ARG=""
+        else
+            log "Updating agent ${ENGINE_ID}"
+	    export EXTRA_ARG="--agent_engine_id=${ENGINE_ID}"
+        fi
+
+        pushd agents
         adk deploy agent_engine \
             --project=${PROJECT_ID} \
             --region=${REGION} \
             --staging_bucket=${BUCKET} \
-            --agent_engine_id=${ENGINE_ID} \
             --trace_to_cloud \
             --display_name="Product Designer" \
-            ./agents/product_designer
+            ${EXTRA_ARG} \
+            ./product_designer
+        popd
     ;;
     "front"|"frontend")
         echo "Deploying the front-end ..."

@@ -36,7 +36,7 @@ def history():
     session = _get_or_create_session_id(user_id)
     session_name = f"{agent.api_resource.name}/sessions/{session["id"]}"
     events = []
-    for event in client.agent_engines.list_session_events(
+    for event in client.agent_engines.sessions.events.list(
         name = session_name,
     ):
         events.append(event.to_json_dict())
