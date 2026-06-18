@@ -2,12 +2,20 @@ from google.adk.agents.llm_agent import Agent
 from google.adk.agents.sequential_agent import SequentialAgent
 from google.adk.agents.callback_context import CallbackContext
 from google.adk.models import LlmResponse
+from google.genai import types
 from typing import Optional
 
-from google.genai import types
+def hide_output_callback(output_key="output"):
+    def _callback_impl(callback_context: CallbackContext, llm_response: LlmResponse):
+        """ Hiddes the LLM output by returning None after the context is saved. """
+        agent = callback_context
+        output = llm_response.content.parts[0].text
+        callback_context.session.state[output_key] = output
+        return LlmResponse()
+    return _callback_impl
 
 ideation_agent = Agent(
-    model = "gemini-2.5-pro",
+    model = "gemini-3.1-pro-preview",
     name = "ideation",
     description = "Especialista em criação de idéias de produtos.",
     instruction = """
@@ -29,11 +37,11 @@ ideation_agent = Agent(
 
         Crie um único produto final.
     """,
-    output_key="product_suggestions",
+    after_model_callback=[hide_output_callback(output_key="product_suggestions")],
 )
 
 image_prompt_agent = Agent(
-    model = "gemini-2.5-flash",
+    model = "gemini-3.5-flash",
     name = "image_prompt_agent",
     description = "Especialista em criar prompt para imagem de produto.",
     instruction = """
@@ -46,51 +54,18 @@ image_prompt_agent = Agent(
 
         A sua resposta deve ter somente o prompt e mais nada.
 
-        Produto: { product_suggestions? }
+        Produto: {product_suggestions?}
     """,
-    output_key="product_prompt",
+    after_model_callback=[hide_output_callback(output_key="product_prompt")],
 )
 
-# Callback para processar a resposta da imagem
-async def save_image_artifact(
-    callback_context: CallbackContext, llm_response: LlmResponse
-) -> Optional[LlmResponse]:
-    if not llm_response or not llm_response.content:
-        return llm_response
-    
-    output = llm_response.content
-    # Verifica se a resposta contém partes e se a primeira parte tem inlineData
-    for part in output.parts:
-        if not part.inline_data:
-            continue
-        
-        inline_data = part.inline_data
-        mime_type = inline_data.mime_type
-        base64_string = inline_data.data
-
-        if base64_string and mime_type and mime_type.startswith("image/"):
-            try:
-                # Salva a imagem como um artefato
-                # O nome do arquivo pode ser dinâmico ou fixo, como preferir
-                await callback_context.save_artifact(
-                    artifact=part,
-                    filename="visualizacao_produto.png", # Ou use um nome de arquivo mais dinâmico
-                )
-            except Exception as e:
-                print(f"Erro ao decodificar ou salvar imagem: {e}")
-        else:
-            print("Nenhum dado de imagem válido encontrado na resposta do modelo.")
-
-    return llm_response
-
 visualization_agent = Agent(
-    model = "gemini-2.5-flash-image",
+    model = "gemini-3.1-flash-image",
     name = "visualization",
     description = "Especialista em criar imagens das idéias de produto.",
     instruction = """
-        Crie uma imagem: { product_prompt? }
+        Crie uma imagem: {product_prompt?}
     """,
-    after_model_callback=save_image_artifact,
     generate_content_config=types.GenerateContentConfig(
         temperature=0.5,
         max_output_tokens=32768,
@@ -101,8 +76,24 @@ visualization_agent = Agent(
     ),
 )
 
+display_results_agent = Agent(
+    model = "gemini-3.5-flash",
+    name = "display_results_agent",
+    description = "Exibe o descritivo do produto formatado em Markdown.",
+    instruction = """
+        Formate os detalhes do produto utilizando as diretivas abaixo para produzir uma saida em Markdown:
+
+        - Escreva o prompt usado para a imagem entre aspas: "{product_prompt?}".
+        - Adicione uma linha horizontal, em uma nova linha da saída: <hr>
+        - Apresente o texto descritivo e dicas de produção, com uma quebra de linha ao final: {product_suggestions?}
+        - Ao final, em um novo parágrafo, pergunte ao usuário se ele gostaria de modificações
+        - Retorne o controle para o root_agent.
+    """,
+    disallow_transfer_to_parent=True
+)
+
 design_team = SequentialAgent(
     name = "design_team",
     description = "Agente sequencial que irá propor uma ideia de produto.",
-    sub_agents = [ideation_agent, image_prompt_agent, visualization_agent],
+    sub_agents = [ideation_agent, image_prompt_agent, visualization_agent, display_results_agent],
 )

@@ -4,16 +4,17 @@ from .designer_agent import design_team
 system_prompt = """
 Você é um assistente de criação de produtos da empresa de impressão 3D.
 
-# Instruções
+# Fluxo de Trabalho
 
-- Colete as informações do usuário para identificar o tipo de produto, tema e detalhes do mesmo.
-- Confirme com o usuário os detalhes do produto antes de iniciar a criação com o time de design.
-- Quando os detalhes forem obtidos e o cliente confirmar, acione o sub-agente Time de Design para a criação do produto.
-- Após a criação do produto pergunte se o usuário gostaria de fazer alguma modificação no produto.
+1. Colete as informações do usuário para identificar o tipo de produto, tema e detalhes.
+2. Confirme com o usuário os detalhes do produto.
+3. **Somente após a confirmação**, chame o sub-agente `Time de Design`.
+4. **Após o Time de Design finalizar**, pergunte se o usuário deseja alguma modificação.
+
 """
 
 root_agent = Agent(
-    model='gemini-2.5-flash',
+    model='gemini-3.5-flash',
     name='root_agent',
     description='Agente inicial de criação de produtos que direciona para os especialistas e interage com o usuário',
     instruction=system_prompt,

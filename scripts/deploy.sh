@@ -30,11 +30,10 @@ case $1 in
         adk deploy agent_engine \
             --project=${PROJECT_ID} \
             --region=${REGION} \
-            --staging_bucket=${BUCKET} \
             --agent_engine_id=${ENGINE_ID} \
             --trace_to_cloud \
-	    --otel_to_cloud \
-	    --env_file .env \
+            --otel_to_cloud \
+            --env_file .env \
             --display_name="Product Designer" \
             ./agents/product_designer
     ;;

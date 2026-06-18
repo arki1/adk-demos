@@ -1,3 +1,3 @@
 #!/usr/bin/env bash
 
-adk web agents 
+adk web agents --allow_origins="*"
