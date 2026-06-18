@@ -38,6 +38,11 @@ ideation_agent = Agent(
         Crie um único produto final.
     """,
     after_model_callback=[hide_output_callback(output_key="product_suggestions")],
+    generate_content_config=types.GenerateContentConfig(
+        http_options=types.HttpOptions(
+            retry_options=types.HttpRetryOptions(initial_delay=1, attempts=4),
+        ),
+    )
 )
 
 image_prompt_agent = Agent(
@@ -57,6 +62,11 @@ image_prompt_agent = Agent(
         Produto: {product_suggestions?}
     """,
     after_model_callback=[hide_output_callback(output_key="product_prompt")],
+    generate_content_config=types.GenerateContentConfig(
+        http_options=types.HttpOptions(
+            retry_options=types.HttpRetryOptions(initial_delay=1, attempts=4),
+        ),
+    )
 )
 
 visualization_agent = Agent(
@@ -73,7 +83,10 @@ visualization_agent = Agent(
         image_config=types.ImageConfig(
             aspect_ratio="4:3",
         ),
-    ),
+        http_options=types.HttpOptions(
+            retry_options=types.HttpRetryOptions(initial_delay=1, attempts=4),
+        ),
+    )
 )
 
 display_results_agent = Agent(
@@ -89,7 +102,12 @@ display_results_agent = Agent(
         - Ao final, em um novo parágrafo, pergunte ao usuário se ele gostaria de modificações
         - Retorne o controle para o root_agent.
     """,
-    disallow_transfer_to_parent=True
+    disallow_transfer_to_parent=True,
+    generate_content_config=types.GenerateContentConfig(
+        http_options=types.HttpOptions(
+            retry_options=types.HttpRetryOptions(initial_delay=1, attempts=4),
+        ),
+    )
 )
 
 design_team = SequentialAgent(

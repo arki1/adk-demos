@@ -22,7 +22,7 @@ export ENGINE_ID="$(fetch_engine_id)"
 
 case $1 in
     "agent")
-        echo "Deploying the Agent ..."
+        echo "Deploying the Agent to ${PROJECT_ID} @ ${REGION} (ENGINE=${ENGINE_ID})..."
 
         gcloud storage buckets describe "${BUCKET}" --format='value(name)' 2>/dev/null >&1 ||\
             gcloud storage buckets create "${BUCKET}"
@@ -33,7 +33,6 @@ case $1 in
             --agent_engine_id=${ENGINE_ID} \
             --trace_to_cloud \
             --otel_to_cloud \
-            --env_file .env \
             --display_name="Product Designer" \
             ./agents/product_designer
     ;;

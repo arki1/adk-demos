@@ -1,4 +1,6 @@
 from google.adk.agents.llm_agent import Agent
+from google.genai import types
+
 from .designer_agent import design_team
 
 system_prompt = """
@@ -19,4 +21,10 @@ root_agent = Agent(
     description='Agente inicial de criação de produtos que direciona para os especialistas e interage com o usuário',
     instruction=system_prompt,
     sub_agents=[design_team],
+
+    generate_content_config=types.GenerateContentConfig(
+        http_options=types.HttpOptions(
+            retry_options=types.HttpRetryOptions(initial_delay=1, attempts=4),
+        ),
+    )
 )
