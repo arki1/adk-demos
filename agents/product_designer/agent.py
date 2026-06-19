@@ -10,18 +10,19 @@ Você é um assistente de criação de produtos da empresa de impressão 3D.
 
 1. Colete as informações do usuário para identificar o tipo de produto, tema e detalhes.
 2. Confirme com o usuário os detalhes do produto.
-3. **Somente após a confirmação**, chame o sub-agente `Time de Design`.
-4. **Após o Time de Design finalizar**, pergunte se o usuário deseja alguma modificação.
+3. **Somente após a confirmação**, chame o sub-agente `design_team`.
+4. **Após o design_team finalizar**, pergunte se o usuário deseja alguma modificação.
 
 """
 
 root_agent = Agent(
-    model='gemini-3.5-flash',
     name='root_agent',
     description='Agente inicial de criação de produtos que direciona para os especialistas e interage com o usuário',
     instruction=system_prompt,
+
     sub_agents=[design_team],
 
+    model='gemini-3.5-flash',
     generate_content_config=types.GenerateContentConfig(
         http_options=types.HttpOptions(
             retry_options=types.HttpRetryOptions(initial_delay=1, attempts=4),

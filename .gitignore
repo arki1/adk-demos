@@ -1,3 +1,4 @@
 .adk
 __pycache__
 .env
+.vscode
