@@ -1,9 +1,12 @@
+import logging
 from google.adk.agents.llm_agent import Agent
 from google.adk.agents.sequential_agent import SequentialAgent
 from google.adk.agents.callback_context import CallbackContext
 from google.adk.models import LlmResponse
 from google.genai import types
 from typing import Optional
+
+logger = logging.getLogger(__name__)
 
 def hide_output_callback(output_key="output"):
     """ Exemplo de callback que oculta o output do LLM e o salva no contexto do agente. """
@@ -42,24 +45,28 @@ def clean_request_contents_callback(callback_context, llm_request):
 
 def debug_error_callback(callback_context, llm_request, **kwargs):
     exception = kwargs.get('error')
-    # Extract the fine-grained error details provided by Google
+    log_lines = ["=" * 80, f"API MODEL ERROR in agent: {getattr(callback_context, 'name', 'unknown')}"]
+
     errors = getattr(exception, 'errors', None)
     if errors:
         for error in errors:
-            print(f"Reason: {error.get('reason') if isinstance(error, dict) else error}")
-            print(f"Parameter/Metadata Details: {error}")
-    print("-" * 80 + "\n")
-    print(f"ERROR: {repr(exception)}\n")
+            log_lines.append(f"Reason: {error.get('reason') if isinstance(error, dict) else error}")
+            log_lines.append(f"Parameter/Metadata Details: {error}")
+
+    log_lines.append(f"ERROR: {repr(exception)}")
     if hasattr(exception, 'code'):
-        print(f"ERROR CODE: {exception.code}\n")
+        log_lines.append(f"ERROR CODE: {exception.code}")
     if hasattr(exception, 'message'):
-        print(f"ERROR MESSAGE: {exception.message}\n")
+        log_lines.append(f"ERROR MESSAGE: {exception.message}")
     if hasattr(exception, 'response_json'):
-        print(f"RESPONSE JSON: {exception.response_json}\n")
-    print(f"REQUEST MODEL: {getattr(llm_request, 'model', None)}\n")
-    print(f"REQUEST CONTENTS: {getattr(llm_request, 'contents', None)}\n")
-    print(f"REQUEST CONFIG: {getattr(llm_request, 'config', None)}\n")
-    print("-" * 80 + "\n")
+        log_lines.append(f"RESPONSE JSON: {exception.response_json}")
+
+    log_lines.append(f"REQUEST MODEL: {getattr(llm_request, 'model', None)}")
+    log_lines.append(f"REQUEST CONTENTS: {getattr(llm_request, 'contents', None)}")
+    log_lines.append(f"REQUEST CONFIG: {getattr(llm_request, 'config', None)}")
+    log_lines.append("=" * 80)
+
+    logger.error("\n".join(log_lines))
 
 ideation_agent = Agent(
     name = "ideation",
