@@ -27,6 +27,8 @@ case $1 in
         gcloud storage buckets describe "${BUCKET}" --format='value(name)' 2>/dev/null >&1 ||\
             gcloud storage buckets create "${BUCKET}"
 
+        export OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT="SPAN_AND_EVENT"
+
         adk deploy agent_engine \
             --project=${PROJECT_ID} \
             --region=${REGION} \
