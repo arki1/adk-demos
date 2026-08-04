@@ -10,11 +10,56 @@ def hide_output_callback(output_key="output"):
 
     def _callback_impl(callback_context: CallbackContext, llm_response: LlmResponse):
         agent = callback_context
-        output = llm_response.content.parts[0].text
-        callback_context.session.state[output_key] = output
+        if llm_response.content and llm_response.content.parts:
+            part = llm_response.content.parts[0]
+            if getattr(part, 'text', None):
+                output = part.text
+            elif getattr(part, 'inline_data', None):
+                output = part.inline_data
+            else:
+                output = part
+            callback_context.session.state[output_key] = output
         return LlmResponse()
 
     return _callback_impl
+
+def clean_request_contents_callback(callback_context, llm_request):
+    """ Callback para limpar thought_signature e partes de imagem do payload do modelo. """
+    if llm_request.contents:
+        cleaned_contents = []
+        for content in llm_request.contents:
+            if hasattr(content, 'parts') and content.parts:
+                new_parts = []
+                for part in content.parts:
+                    if hasattr(part, 'thought_signature'):
+                        part.thought_signature = None
+                    if not getattr(part, 'inline_data', None):
+                        new_parts.append(part)
+                if new_parts:
+                    content.parts = new_parts
+                    cleaned_contents.append(content)
+        llm_request.contents = cleaned_contents
+
+def debug_error_callback(callback_context, llm_request, **kwargs):
+    exception = kwargs.get('error')
+    # Extract the fine-grained error details provided by Google
+    errors = getattr(exception, 'errors', None)
+    if errors:
+        for error in errors:
+            print(f"Reason: {error.get('reason') if isinstance(error, dict) else error}")
+            print(f"Parameter/Metadata Details: {error}")
+    print("-" * 80 + "\n")
+    print(f"ERROR: {repr(exception)}\n")
+    if hasattr(exception, 'code'):
+        print(f"ERROR CODE: {exception.code}\n")
+    if hasattr(exception, 'message'):
+        print(f"ERROR MESSAGE: {exception.message}\n")
+    if hasattr(exception, 'response_json'):
+        print(f"RESPONSE JSON: {exception.response_json}\n")
+    print(f"REQUEST MODEL: {getattr(llm_request, 'model', None)}\n")
+    print(f"REQUEST CONTENTS: {getattr(llm_request, 'contents', None)}\n")
+    print(f"REQUEST CONFIG: {getattr(llm_request, 'config', None)}\n")
+    print("-" * 80 + "\n")
 
 ideation_agent = Agent(
     name = "ideation",
@@ -46,6 +91,7 @@ ideation_agent = Agent(
         ),
     ),
     after_model_callback=[hide_output_callback(output_key="product_suggestions")],
+    on_model_error_callback=[debug_error_callback],
 )
 
 image_prompt_agent = Agent(
@@ -70,6 +116,7 @@ image_prompt_agent = Agent(
         ),
     ),
     after_model_callback=[hide_output_callback(output_key="product_prompt")],
+    on_model_error_callback=[debug_error_callback],
 )
 
 visualization_agent = Agent(
@@ -91,7 +138,8 @@ visualization_agent = Agent(
         http_options=types.HttpOptions(
             retry_options=types.HttpRetryOptions(initial_delay=1, attempts=4),
         ),
-    )
+    ),
+    on_model_error_callback=[debug_error_callback],
 )
 
 display_results_agent = Agent(
@@ -113,6 +161,9 @@ display_results_agent = Agent(
             retry_options=types.HttpRetryOptions(initial_delay=1, attempts=4),
         ),
     ),
+    include_contents="none",
+    before_model_callback=[clean_request_contents_callback],
+    on_model_error_callback=[debug_error_callback],
     disallow_transfer_to_parent=True,
 )
 
