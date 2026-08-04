@@ -15,6 +15,8 @@ def hide_output_callback(output_key="output"):
         agent = callback_context
         if llm_response.content and llm_response.content.parts:
             part = llm_response.content.parts[0]
+            if hasattr(part, 'thought_signature'):
+                part.thought_signature = None
             if getattr(part, 'text', None):
                 output = part.text
             elif getattr(part, 'inline_data', None):
@@ -25,6 +27,14 @@ def hide_output_callback(output_key="output"):
         return LlmResponse()
 
     return _callback_impl
+
+def clean_response_callback(callback_context: CallbackContext, llm_response: LlmResponse):
+    """ Callback para remover thought_signature da resposta do modelo assim que gerada. """
+    if llm_response and llm_response.content and llm_response.content.parts:
+        for part in llm_response.content.parts:
+            if hasattr(part, 'thought_signature'):
+                part.thought_signature = None
+    return llm_response
 
 def clean_request_contents_callback(callback_context, llm_request):
     """ Callback para limpar thought_signature e partes de imagem do payload do modelo. """
@@ -146,6 +156,7 @@ visualization_agent = Agent(
             retry_options=types.HttpRetryOptions(initial_delay=1, attempts=4),
         ),
     ),
+    after_model_callback=[clean_response_callback],
     on_model_error_callback=[debug_error_callback],
 )
 
@@ -170,6 +181,7 @@ display_results_agent = Agent(
     ),
     include_contents="none",
     before_model_callback=[clean_request_contents_callback],
+    after_model_callback=[clean_response_callback],
     on_model_error_callback=[debug_error_callback],
     disallow_transfer_to_parent=True,
 )
