@@ -62,6 +62,10 @@ steps:
       - "-c"
       - |
         set -euo pipefail
+        if ! command -v python3 >/dev/null 2>&1; then
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends python3 python3-venv >/dev/null
+        fi
         if /workspace/.venv-agent/bin/adk --version >/dev/null 2>&1; then
           export PATH="/workspace/.venv-agent/bin:$${PATH}"
         else
