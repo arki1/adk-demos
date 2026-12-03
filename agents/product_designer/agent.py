@@ -1,7 +1,7 @@
 from google.adk.agents.llm_agent import Agent
 from google.genai import types
 
-from .designer_agent import design_team, clean_request_contents_callback, clean_response_callback, debug_error_callback
+from .designer_agent import design_team, clean_request_contents_callback, debug_error_callback
 
 system_prompt = """
 Você é um assistente de criação de produtos da empresa de impressão 3D.
@@ -22,13 +22,12 @@ root_agent = Agent(
 
     sub_agents=[design_team],
 
-    model='gemini-3.5-flash',
+    model='gemini-4-hydrogen',
     generate_content_config=types.GenerateContentConfig(
         http_options=types.HttpOptions(
             retry_options=types.HttpRetryOptions(initial_delay=1, attempts=4),
         ),
     ),
     before_model_callback=[clean_request_contents_callback],
-    after_model_callback=[clean_response_callback],
     on_model_error_callback=[debug_error_callback],
 )

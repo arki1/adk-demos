@@ -1,0 +1,6 @@
+.adk
+__pycache__
+*.pyc
+.env
+.env.sample
+.vscode

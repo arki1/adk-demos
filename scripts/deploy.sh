@@ -33,7 +33,6 @@ case $1 in
             --project=${PROJECT_ID} \
             --region=${REGION} \
             --agent_engine_id=${ENGINE_ID} \
-            --trace_to_cloud \
             --otel_to_cloud \
             --display_name="Product Designer" \
             ./agents/product_designer

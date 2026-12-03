@@ -12,42 +12,32 @@ def hide_output_callback(output_key="output"):
     """ Exemplo de callback que oculta o output do LLM e o salva no contexto do agente. """
 
     def _callback_impl(callback_context: CallbackContext, llm_response: LlmResponse):
-        agent = callback_context
         if llm_response.content and llm_response.content.parts:
-            part = llm_response.content.parts[0]
-            if hasattr(part, 'thought_signature'):
-                part.thought_signature = None
+            non_thought_parts = [
+                p for p in llm_response.content.parts if not getattr(p, 'thought', False)
+            ]
+            part = non_thought_parts[0] if non_thought_parts else llm_response.content.parts[0]
             if getattr(part, 'text', None):
                 output = part.text
             elif getattr(part, 'inline_data', None):
                 output = part.inline_data
             else:
                 output = part
-            callback_context.session.state[output_key] = output
+            callback_context.state[output_key] = output
         return LlmResponse()
 
     return _callback_impl
 
-def clean_response_callback(callback_context: CallbackContext, llm_response: LlmResponse):
-    """ Callback para remover thought_signature da resposta do modelo assim que gerada. """
-    if llm_response and llm_response.content and llm_response.content.parts:
-        for part in llm_response.content.parts:
-            if hasattr(part, 'thought_signature'):
-                part.thought_signature = None
-    return llm_response
-
 def clean_request_contents_callback(callback_context, llm_request):
-    """ Callback para limpar thought_signature e partes de imagem do payload do modelo. """
+    """ Callback para limpar partes de imagem do payload do modelo, preservando thought_signature. """
     if llm_request.contents:
         cleaned_contents = []
         for content in llm_request.contents:
             if hasattr(content, 'parts') and content.parts:
-                new_parts = []
-                for part in content.parts:
-                    if hasattr(part, 'thought_signature'):
-                        part.thought_signature = None
-                    if not getattr(part, 'inline_data', None):
-                        new_parts.append(part)
+                new_parts = [
+                    part for part in content.parts
+                    if not getattr(part, 'inline_data', None)
+                ]
                 if new_parts:
                     content.parts = new_parts
                     cleaned_contents.append(content)
@@ -101,7 +91,7 @@ ideation_agent = Agent(
 
         Crie um único produto final.
     """,
-    model = "gemini-3.1-pro-preview",
+    model = "gemini-4-neon",
     generate_content_config=types.GenerateContentConfig(
         http_options=types.HttpOptions(
             retry_options=types.HttpRetryOptions(initial_delay=1, attempts=4),
@@ -126,7 +116,7 @@ image_prompt_agent = Agent(
 
         Produto: {product_suggestions?}
     """,
-    model = "gemini-3.5-flash",
+    model = "gemini-4-hydrogen",
     generate_content_config=types.GenerateContentConfig(
         http_options=types.HttpOptions(
             retry_options=types.HttpRetryOptions(initial_delay=1, attempts=4),
@@ -143,20 +133,19 @@ visualization_agent = Agent(
         Crie uma imagem: {product_prompt?}
     """,
 
-    model = "gemini-3.1-flash-image",
+    model = "gemini-3-pro-image",
     generate_content_config=types.GenerateContentConfig(
         temperature=0.5,
         max_output_tokens=32768,
         response_modalities=["IMAGE"],
         image_config=types.ImageConfig(
             aspect_ratio="1:1",
-            image_size="512",
+            image_size="1K",
         ),
         http_options=types.HttpOptions(
             retry_options=types.HttpRetryOptions(initial_delay=1, attempts=4),
         ),
     ),
-    after_model_callback=[clean_response_callback],
     on_model_error_callback=[debug_error_callback],
 )
 
@@ -173,7 +162,7 @@ display_results_agent = Agent(
         - Ao final, em um novo parágrafo, pergunte ao usuário se ele gostaria de modificações.
         - Retorne o controle para o root_agent.
     """,
-    model = "gemini-3.5-flash",
+    model = "gemini-4-hydrogen",
     generate_content_config=types.GenerateContentConfig(
         http_options=types.HttpOptions(
             retry_options=types.HttpRetryOptions(initial_delay=1, attempts=4),
@@ -181,7 +170,6 @@ display_results_agent = Agent(
     ),
     include_contents="none",
     before_model_callback=[clean_request_contents_callback],
-    after_model_callback=[clean_response_callback],
     on_model_error_callback=[debug_error_callback],
     disallow_transfer_to_parent=True,
 )
