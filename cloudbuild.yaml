@@ -13,9 +13,9 @@ steps:
     name: "python:3.13-slim"
     entrypoint: "bash"
     args:
-      - "-euo pipefail"
       - "-c"
       - |
+        set -euo pipefail
         echo "Starting Cloud Build CD for project=${PROJECT_ID}, tag=${_TAG_NAME}, region=${_REGION}"
         python3 -m venv /workspace/.venv-agent
         /workspace/.venv-agent/bin/pip install --no-cache-dir -r requirements.txt
@@ -31,10 +31,10 @@ steps:
     name: "python:3.13-slim"
     entrypoint: "bash"
     args:
-      - "-euo pipefail"
       - "-c"
       - |
-        export PATH="/workspace/.venv-agent/bin:${PATH}"
+        set -euo pipefail
+        export PATH="/workspace/.venv-agent/bin:$${PATH}"
         PROJECT_ID="${PROJECT_ID}" REGION="${_REGION}" ./scripts/deploy.sh --dry-run all
 
   - id: "e2e-agent-smoke-test"
@@ -45,29 +45,29 @@ steps:
       - "GOOGLE_CLOUD_PROJECT=$PROJECT_ID"
       - "GOOGLE_CLOUD_LOCATION=global"
     args:
-      - "-euo pipefail"
       - "-c"
       - |
+        set -euo pipefail
         if [ "${_RUN_E2E}" != "true" ]; then
           echo "Skipping live E2E agent smoke test (_RUN_E2E=${_RUN_E2E})."
           exit 0
         fi
-        export PATH="/workspace/.venv-agent/bin:${PATH}"
+        export PATH="/workspace/.venv-agent/bin:$${PATH}"
         ./scripts/test.sh e2e
 
   - id: "deploy-agent-and-frontend"
     name: "gcr.io/google.com/cloudsdktool/google-cloud-cli:latest"
     entrypoint: "bash"
     args:
-      - "-euo pipefail"
       - "-c"
       - |
+        set -euo pipefail
         if /workspace/.venv-agent/bin/adk --version >/dev/null 2>&1; then
-          export PATH="/workspace/.venv-agent/bin:${PATH}"
+          export PATH="/workspace/.venv-agent/bin:$${PATH}"
         else
           python3 -m venv /workspace/.venv-deploy
           /workspace/.venv-deploy/bin/pip install --no-cache-dir -r requirements.txt
-          export PATH="/workspace/.venv-deploy/bin:${PATH}"
+          export PATH="/workspace/.venv-deploy/bin:$${PATH}"
         fi
         export PROJECT_ID="${PROJECT_ID}"
         export REGION="${_REGION}"
@@ -78,20 +78,20 @@ steps:
     name: "gcr.io/google.com/cloudsdktool/google-cloud-cli:latest"
     entrypoint: "bash"
     args:
-      - "-euo pipefail"
       - "-c"
       - |
+        set -euo pipefail
         if [ "${_DEPLOY_DRY_RUN}" = "true" ]; then
           echo "Dry-run mode enabled; skipping live endpoint verification."
           exit 0
         fi
-        SERVICE_URL="$(gcloud run services describe product-designer \
+        SERVICE_URL="$$(gcloud run services describe product-designer \
           --project="${PROJECT_ID}" \
           --region="${_REGION}" \
           --format='value(status.url)')"
-        echo "Verifying Cloud Run URL: ${SERVICE_URL}"
-        curl -fsSL "${SERVICE_URL}/" | grep -q "Product Design Assistant"
-        echo "Post-deploy verification passed for ${SERVICE_URL}"
+        echo "Verifying Cloud Run URL: $${SERVICE_URL}"
+        curl -fsSL "$${SERVICE_URL}/" | grep -q "Product Design Assistant"
+        echo "Post-deploy verification passed for $${SERVICE_URL}"
 
 options:
   logging: CLOUD_LOGGING_ONLY

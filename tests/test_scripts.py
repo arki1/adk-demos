@@ -1,5 +1,6 @@
 import datetime
 import os
+import re
 import subprocess
 import unittest
 from pathlib import Path
@@ -78,6 +79,17 @@ class TestScriptsAndPipelineConfig(unittest.TestCase):
             if yaml is not None:
                 parsed = yaml.safe_load(content)
                 self.assertIsInstance(parsed, dict, f"Invalid YAML object in {path}")
+
+    def test_cloudbuild_escapes_shell_variables(self):
+        content = (ROOT_DIR / "cloudbuild.yaml").read_text(encoding="utf-8")
+        allowed = {"PROJECT_ID", "BUILD_ID", "LOCATION", "COMMIT_SHA", "SHORT_SHA", "BRANCH_NAME", "TAG_NAME"}
+        # Single-$ references (not preceded by another $) must be built-in or _CUSTOM substitutions.
+        for match in re.finditer(r"(?<!\$)\$\{([A-Za-z0-9_]+)\}", content):
+            name = match.group(1)
+            self.assertTrue(
+                name.startswith("_") or name in allowed,
+                f"Unescaped shell variable ${{{name}}} in cloudbuild.yaml; use $${{{name}}}",
+            )
 
 
 if __name__ == "__main__":
