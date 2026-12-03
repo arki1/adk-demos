@@ -52,12 +52,20 @@ run_unit_tests() {
 run_e2e_test() {
     echo "==> Running live ADK agent smoke test..."
     local agents_dir="${ROOT_DIR}/agents"
-    local prompt="Vamos criar um produto para o dia dos pais. O tema é um porta-lápis e porta-celular em formato de caixa de ferramentas na cor vemelha, sem personalização. Pode seguir sem aprovação adicional: estas configurações estão aprovadas.\nAprovado!"
+    local prompt="Vamos criar um produto para o dia dos pais. O tema é um porta-lápis e porta-celular em formato de caixa de ferramentas na cor vemelha, sem personalização. Pode seguir sem aprovação adicional: estas configurações estão aprovadas.\nAprovado!\nexit"
+    local output_file
+    output_file="$(mktemp)"
+    trap 'rm -f "${output_file}"' RETURN
 
     (
         cd "${agents_dir}"
-        echo -e "${prompt}" | adk run --no_use_local_storage ./product_designer/
+        echo -e "${prompt}" | adk run --no_use_local_storage ./product_designer/ | tee "${output_file}"
     )
+
+    if ! grep -q "Nome do Produto" "${output_file}"; then
+        echo "Error: expected 'Nome do Produto' in E2E agent output." >&2
+        exit 1
+    fi
 }
 
 case "${MODE}" in
