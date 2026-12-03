@@ -94,7 +94,8 @@ steps:
           --region="${_REGION}" \
           --format='value(status.url)')"
         echo "Verifying Cloud Run URL: $${SERVICE_URL}"
-        curl -fsSL "$${SERVICE_URL}/" | grep -q "Product Design Assistant"
+        HTML="$$(curl -fsSL "$${SERVICE_URL}/")"
+        grep -q "Product Design Assistant" <<< "$${HTML}"
         echo "Post-deploy verification passed for $${SERVICE_URL}"
 
 options:
