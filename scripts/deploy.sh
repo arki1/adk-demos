@@ -68,6 +68,24 @@ if [ -x "${ROOT_DIR}/.env/bin/adk" ] && ! command -v adk >/dev/null 2>&1; then
     export PATH="${ROOT_DIR}/.env/bin:${PATH}"
 fi
 
+find_python() {
+    local candidate
+    for candidate in \
+        "$(command -v python3 2>/dev/null || true)" \
+        "${ROOT_DIR}/.env/bin/python3" \
+        "/usr/lib/google-cloud-sdk/platform/bundledpythonunix/bin/python3" \
+        "/usr/local/google-cloud-sdk/platform/bundledpythonunix/bin/python3"; do
+        if [ -n "${candidate}" ] && [ -x "${candidate}" ]; then
+            echo "${candidate}"
+            return 0
+        fi
+    done
+    echo "Error: python3 interpreter not found." >&2
+    return 1
+}
+
+PYTHON_BIN="$(find_python)"
+
 resolve_monthly_project_id() {
     local prefix="${PROJECT_PREFIX:-bill-arki1}"
     local suffix="${PROJECT_YY_MM:-$(date -u +%y-%m)}"
@@ -90,16 +108,17 @@ run_cmd() {
     fi
 }
 
-parse_engine_id() {
-    python3 -c '
-import json, sys
-data = json.load(sys.stdin)
-engines = data.get("reasoningEngines") or []
-if engines:
-    name = engines[0].get("name", "")
-    parts = name.split("/")
-    if len(parts) >= 6:
-        print(parts[5])
+get_access_token() {
+    if command -v gcloud >/dev/null 2>&1; then
+        gcloud auth print-access-token
+        return 0
+    fi
+    "${PYTHON_BIN}" -c '
+import google.auth
+from google.auth.transport.requests import Request
+creds, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/cloud-platform"])
+creds.refresh(Request())
+print(creds.token)
 '
 }
 
@@ -108,14 +127,49 @@ fetch_engine_id() {
         echo "${ENGINE_ID:-}"
         return 0
     fi
-    local token encoded_filter url
-    token="$(gcloud auth print-access-token)"
-    encoded_filter="$(python3 -c 'import urllib.parse, sys; print(urllib.parse.quote(f"displayName=\"{sys.argv[1]}\""))' "${AGENT_DISPLAY_NAME}")"
-    url="https://aiplatform.googleapis.com/v1beta1/projects/${PROJECT_ID}/locations/${REGION}/reasoningEngines?filter=${encoded_filter}"
-    curl -fsSL \
-        "${url}" \
-        --header "Authorization: Bearer ${token}" \
-        --header 'Accept: application/json' | parse_engine_id
+    local token
+    token="$(get_access_token)"
+    "${PYTHON_BIN}" -c '
+import json, sys, urllib.parse, urllib.request
+project, region, display_name, token = sys.argv[1:5]
+flt = urllib.parse.quote(f"displayName=\"{display_name}\"")
+url = f"https://aiplatform.googleapis.com/v1beta1/projects/{project}/locations/{region}/reasoningEngines?filter={flt}"
+req = urllib.request.Request(url, headers={
+    "Authorization": f"Bearer {token}",
+    "Accept": "application/json",
+})
+with urllib.request.urlopen(req, timeout=30) as resp:
+    data = json.load(resp)
+engines = data.get("reasoningEngines") or []
+if engines:
+    parts = engines[0].get("name", "").split("/")
+    if len(parts) >= 6:
+        print(parts[5])
+' "${PROJECT_ID}" "${REGION}" "${AGENT_DISPLAY_NAME}" "${token}"
+}
+
+ensure_staging_bucket() {
+    if [ "${DRY_RUN}" = "true" ]; then
+        echo "[dry-run] ensure bucket ${BUCKET} exists in ${PROJECT_ID}"
+        return 0
+    fi
+    if command -v gcloud >/dev/null 2>&1; then
+        gcloud storage buckets describe "${BUCKET}" --project="${PROJECT_ID}" --format='value(name)' >/dev/null 2>&1 || \
+            gcloud storage buckets create "${BUCKET}" --project="${PROJECT_ID}" --location="${REGION}"
+        return 0
+    fi
+    "${PYTHON_BIN}" -c '
+import sys
+from google.cloud import storage
+from google.api_core.exceptions import NotFound
+project, region, bucket_uri = sys.argv[1:4]
+bucket_name = bucket_uri.removeprefix("gs://")
+client = storage.Client(project=project)
+try:
+    client.get_bucket(bucket_name)
+except NotFound:
+    client.create_bucket(bucket_name, location=region)
+' "${PROJECT_ID}" "${REGION}" "${BUCKET}"
 }
 
 deploy_agent() {
@@ -123,12 +177,7 @@ deploy_agent() {
     engine_id="$(fetch_engine_id)"
     echo "Deploying Agent '${AGENT_DISPLAY_NAME}' to ${PROJECT_ID} @ ${REGION} (ENGINE=${engine_id:-<new>})..."
 
-    if [ "${DRY_RUN}" != "true" ]; then
-        gcloud storage buckets describe "${BUCKET}" --project="${PROJECT_ID}" --format='value(name)' >/dev/null 2>&1 || \
-            gcloud storage buckets create "${BUCKET}" --project="${PROJECT_ID}" --location="${REGION}"
-    else
-        echo "[dry-run] ensure bucket ${BUCKET} exists in ${PROJECT_ID}"
-    fi
+    ensure_staging_bucket
 
     export OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT="SPAN_AND_EVENT"
 

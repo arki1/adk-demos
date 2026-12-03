@@ -31,7 +31,7 @@ jobs:
 
           python3 -m venv .venv-frontend
           .venv-frontend/bin/pip install --upgrade pip
-          .venv-frontend/bin/pip install -r cmd/app/requirements.txt
+          .venv-frontend/bin/pip install "Flask[async]==2.3.3" python-dotenv
 
       - name: Run syntax checks and unit tests
         run: |
