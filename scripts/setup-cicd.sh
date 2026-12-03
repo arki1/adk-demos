@@ -80,6 +80,7 @@ fi
 # Grant roles needed to submit and monitor Cloud Build builds.
 for role in \
     roles/cloudbuild.builds.editor \
+    roles/iam.serviceAccountUser \
     roles/logging.viewer \
     roles/serviceusage.serviceUsageConsumer \
     roles/storage.admin; do
