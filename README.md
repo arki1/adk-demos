@@ -61,11 +61,9 @@ Isso iniciará um servidor da web local e você poderá interagir com o agente p
 
 ## Como fazer o deploy em produção
 
-O script `deploy.sh` é usado para implantar o agente e o frontend.
+O script `deploy.sh` é usado para implantar o agente e o frontend. Por padrão, ele resolve automaticamente o projeto do mês corrente seguindo o template `bill-arki1-<yy>-<mm>` (por exemplo, `bill-arki1-26-12`), podendo ser sobrescrito com `--project` ou `PROJECT_ID`.
 
 ### Implantando o Agente
-
-Para implantar o agente, execute o seguinte comando:
 
 ```bash
 ./scripts/deploy.sh agent
@@ -73,8 +71,49 @@ Para implantar o agente, execute o seguinte comando:
 
 ### Implantando o Frontend
 
-Para implantar o frontend, execute o seguinte comando:
-
 ```bash
 ./scripts/deploy.sh frontend
+```
+
+### Implantando Tudo (Agente + Frontend)
+
+```bash
+./scripts/deploy.sh all
+```
+
+Para validar comandos sem aplicar alterações, utilize `--dry-run`:
+
+```bash
+./scripts/deploy.sh --dry-run all
+```
+
+## Testes Automatizados
+
+*   **Testes unitários offline (CI):** valida sintaxe shell, compilação Python, estrutura/callbacks do agente, rotas Flask com mocks e resolução do projeto mensal:
+
+    ```bash
+    ./scripts/test.sh unit
+    ```
+
+*   **Teste E2E com Vertex AI:** executa uma conversa real via `adk run`:
+
+    ```bash
+    ./scripts/test.sh e2e
+    ```
+
+## CI/CD (GitHub Actions + Cloud Build)
+
+O fluxo de entrega contínua combina validação rápida no GitHub Actions com testes completos e deploy no Google Cloud Build:
+
+1.  **CI (`.github/workflows/ci.yml`):** acionado a cada commit/push em branches e Pull Requests; executa `./scripts/test.sh unit` e `./scripts/deploy.sh --dry-run all`.
+2.  **CD (`.github/workflows/cd.yml` + `cloudbuild.yaml`):** acionado ao enviar uma tag `v*` (ou manualmente via `workflow_dispatch`); resolve o projeto mensal `bill-arki1-<yy>-<mm>`, autentica via Workload Identity Federation e submete o `cloudbuild.yaml` no projeto alvo.
+3.  **Cloud Build (`cloudbuild.yaml`):** executa testes unitários, validação do plano de deploy, teste E2E via `adk run`, deploy do Agent Engine e Cloud Run com `./scripts/deploy.sh all`, e verificação pós-deploy da URL do Cloud Run.
+
+### Configuração inicial do projeto mensal
+
+Para habilitar as APIs, permissões IAM e Workload Identity Federation no projeto do mês corrente e sincronizar as variáveis do GitHub Actions:
+
+```bash
+export CLOUDSDK_CONFIG='/home/ronoaldo/.config/gcloud-profiles/arki1'
+./scripts/setup-cicd.sh --sync-github
 ```

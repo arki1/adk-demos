@@ -1,0 +1,101 @@
+name: CD - Cloud Build Deploy (Monthly Project)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      project_id:
+        description: "Optional GCP project ID override (defaults to bill-arki1-YY-MM)"
+        required: false
+        default: ""
+        type: string
+      region:
+        description: "GCP deployment region"
+        required: false
+        default: "us-central1"
+        type: string
+      run_e2e:
+        description: "Run live ADK smoke test inside Cloud Build before deploy"
+        required: false
+        default: true
+        type: boolean
+      dry_run:
+        description: "Validate Cloud Build deploy without mutating Agent Engine / Cloud Run"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  trigger-cloud-build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve monthly target GCP project (bill-arki1-YY-MM)
+        id: target
+        shell: bash
+        run: |
+          OVERRIDE="${{ inputs.project_id }}"
+          PREFIX="${{ vars.PROJECT_PREFIX || 'bill-arki1' }}"
+          if [ -n "${OVERRIDE}" ]; then
+            PROJECT_ID="${OVERRIDE}"
+          else
+            PROJECT_ID="${PREFIX}-$(date -u +%y-%m)"
+          fi
+          REGION="${{ inputs.region || 'us-central1' }}"
+          RUN_E2E="${{ inputs.run_e2e != false }}"
+          DRY_RUN="${{ inputs.dry_run == true }}"
+          TAG_NAME="${GITHUB_REF_NAME:-manual}"
+
+          echo "project_id=${PROJECT_ID}" >> "${GITHUB_OUTPUT}"
+          echo "region=${REGION}" >> "${GITHUB_OUTPUT}"
+          echo "run_e2e=${RUN_E2E}" >> "${GITHUB_OUTPUT}"
+          echo "dry_run=${DRY_RUN}" >> "${GITHUB_OUTPUT}"
+          echo "tag_name=${TAG_NAME}" >> "${GITHUB_OUTPUT}"
+
+          {
+            echo "### Cloud Build Deployment Target"
+            echo "- **Project:** \`${PROJECT_ID}\`"
+            echo "- **Region:** \`${REGION}\`"
+            echo "- **Ref / Tag:** \`${TAG_NAME}\`"
+            echo "- **Run E2E Test:** \`${RUN_E2E}\`"
+            echo "- **Dry Run:** \`${DRY_RUN}\`"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Authenticate to Google Cloud (Workload Identity Federation)
+        if: vars.GCP_WIF_PROVIDER != ''
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+
+      - name: Authenticate to Google Cloud (Service Account Key fallback)
+        if: vars.GCP_WIF_PROVIDER == '' && secrets.GCP_SA_KEY != ''
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Verify GCP authentication config
+        if: vars.GCP_WIF_PROVIDER == '' && secrets.GCP_SA_KEY == ''
+        run: |
+          echo "Error: configure GCP_WIF_PROVIDER + GCP_SERVICE_ACCOUNT variables (recommended, run ./scripts/setup-cicd.sh --sync-github) or GCP_SA_KEY secret." >&2
+          exit 1
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Submit Cloud Build CI/CD pipeline
+        run: |
+          gcloud builds submit \
+            --project="${{ steps.target.outputs.project_id }}" \
+            --config=cloudbuild.yaml \
+            --substitutions="_REGION=${{ steps.target.outputs.region }},_RUN_E2E=${{ steps.target.outputs.run_e2e }},_DEPLOY_DRY_RUN=${{ steps.target.outputs.dry_run }},_TAG_NAME=${{ steps.target.outputs.tag_name }}" \
+            .

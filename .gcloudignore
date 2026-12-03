@@ -1,0 +1,10 @@
+.git/
+.gitignore
+.env/
+.venv*/
+.adk/
+**/__pycache__/
+*.pyc
+.vscode/
+agents/product_designer/.env
+cmd/app/.env
